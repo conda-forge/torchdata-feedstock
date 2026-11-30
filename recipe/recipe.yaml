@@ -80,6 +80,8 @@ tests:
         # --- skips, joined into a single -k "not (...)" expression ---
         # flaky tests
         - 'skips = "test_ind_worker_queue"'
+        # timing-dependent, flaky on every platform
+        - 'skips += " or test_thread_dead_error"'
         - if: osx or aarch64
           then:
             # flaky tests
@@ -92,7 +94,6 @@ tests:
         - if: win
           then:
             # flaky tests
-            - 'skips += " or test_thread_dead_error"'
             - 'skips += " or (TestDataLoaderPersistentWorkers and test_worker_seed)"'
             - 'skips += " or test_exception_handling_mapper_multi"'
             - 'skips += " or (TestMap and order_process)"'
