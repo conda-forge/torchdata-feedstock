@@ -1,0 +1,29 @@
+From 733328dc8a7ef61713d28de598934236dfc3293e Mon Sep 17 00:00:00 2001
+From: Divyansh Khanna <divyanshkhanna09@gmail.com>
+Date: Thu, 19 Feb 2026 07:44:46 -0800
+Subject: [PATCH] fix test after WorkerInfo update in pytorch/pytorch (#1528)
+
+---
+ test/stateful_dataloader/test_dataloader.py | 9 ---------
+ 1 file changed, 9 deletions(-)
+
+diff --git a/test/stateful_dataloader/test_dataloader.py b/test/stateful_dataloader/test_dataloader.py
+index 89676a1b7..1d2567069 100644
+--- a/test/stateful_dataloader/test_dataloader.py
++++ b/test/stateful_dataloader/test_dataloader.py
+@@ -959,15 +959,6 @@ def _test_worker_info_init_fn(worker_id):
+     dataset = worker_info.dataset
+     assert isinstance(dataset, TestWorkerInfoDataset), "worker_info should have correct dataset copy"
+     assert not hasattr(dataset, "value"), "worker_info should have correct dataset copy"
+-    # test that WorkerInfo attributes are read-only
+-    try:
+-        worker_info.id = 3999
+-    except RuntimeError as e:
+-        assert str(e) == "Cannot assign attributes to WorkerInfo objects"
+-    try:
+-        worker_info.a = 3
+-    except RuntimeError as e:
+-        assert str(e) == "Cannot assign attributes to WorkerInfo objects"
+     for k in ["id", "num_workers", "seed", "dataset"]:
+         assert f"{k}=" in repr(worker_info)
+     dataset.value = [worker_id, os.getpid()]

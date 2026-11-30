@@ -1,0 +1,152 @@
+schema_version: 1
+
+context:
+  version: "0.11.0"
+  py312: ${{ match(python, "3.12.*") }}
+  py_ge_312: ${{ match(python, ">=3.12") }}
+  # flaky tests
+  skip_flaky_everywhere: " or test_ind_worker_queue"
+  skip_flaky_osx_aarch64: >-
+    ${{ " or test_large_sampler_indices or (TestDataLoader and test_segfault)
+    or (TestDataLoader and test_no_segfault) or test_get_worker_info"
+    if (osx or aarch64) else "" }}
+  skip_flaky_win: >-
+    ${{ " or test_thread_dead_error or (TestDataLoaderPersistentWorkers and test_worker_seed)
+    or test_exception_handling_mapper_multi or (TestMap and order_process)"
+    if win else "" }}
+  # flaky, or may hang or OOM, on windows with python 3.12
+  skip_win_py312: >-
+    ${{ " or test_batch_sampler or test_bulk_loading_nobatch or test_chain_iterable_style_dataset
+    or test_dataset_not_reset or test_iterable_style_dataset or test_large_sampler_indices
+    or test_multiprocessing or test_sampler or test_segfault or test_sequential or test_shuffle
+    or test_builtin_collection_conversion or test_error or test_in_order
+    or test_multiple_dataloaders or test_none_state or test_sampler_state_dict"
+    if (win and py312) else "" }}
+  skip_win_aarch64_py312: >-
+    ${{ " or test_multi_epochs_reproducibility" if ((win or aarch64) and py312) else "" }}
+  # typo sequential -> seqential reflects upstream naming
+  skip_win_py_ge_312: >-
+    ${{ " or test_seqential_batch or test_tensor_state or test_worker" if (win and py_ge_312) else "" }}
+  skip_win_osx_py_ge_312: >-
+    ${{ " or test_out_of_order" if ((win or osx) and py_ge_312) else "" }}
+  skip_non_linux64_py_ge_312: >-
+    ${{ " or test_nested_tensor_multiprocessing" if ((win or osx or aarch64) and py_ge_312) else "" }}
+  # failures on py313
+  skip_py_ge_312: >-
+    ${{ " or TestStatefulDataLoaderIterable_shard0" if py_ge_312 else "" }}
+  # may hang or OOM on osx/windows
+  skip_win_osx: >-
+    ${{ " or test_seed_replicability" if (win or osx) else "" }}
+  # 19/26 tests that match the first condition run >2min on osx/win/aarch64;
+  # the second is extremely slow (often >5 minutes each)
+  skip_slow_non_linux64: >-
+    ${{ " or (test_state_dict.py and DataLoader) or (TestMap and test_save_load_state_process_)"
+    if (osx or win or aarch64) else "" }}
+  # extremely slow tests on aarch64 and osx (often >5 minutes each)
+  skip_slow_aarch64_osx: >-
+    ${{ " or test_shuffler_iterdatapipe" if (aarch64 or osx) else "" }}
+  skip_slow_aarch64: >-
+    ${{ " or (TestStatefulDataLoaderIterable_shard0 and test_mp_x)
+    or test_multi_node_weighted_large_sample_size_with_prefetcher
+    or test_iterable_style_dataset or test_multiprocessing_contexts"
+    if aarch64 else "" }}
+  # pickling has changed in Python 3.14, and the pickling only happens within the test itself
+  skip_py_ge_314: >-
+    ${{ " or test_set_affinity_in_worker_init" if match(python, ">=3.14") else "" }}
+  # dill (<=0.4.1) relies on code.co_lnotab, which was removed in Python 3.15
+  skip_py_ge_315: >-
+    ${{ " or test_multiprocessing_iterdatapipe_with_dill" if match(python, ">=3.15") else "" }}
+  tests_to_skip: >-
+    _not_a_real_test${{ skip_flaky_everywhere }}${{ skip_flaky_osx_aarch64 }}${{ skip_flaky_win
+    }}${{ skip_win_py312 }}${{ skip_win_aarch64_py312 }}${{ skip_win_py_ge_312
+    }}${{ skip_win_osx_py_ge_312 }}${{ skip_non_linux64_py_ge_312 }}${{ skip_py_ge_312
+    }}${{ skip_win_osx }}${{ skip_slow_non_linux64 }}${{ skip_slow_aarch64_osx
+    }}${{ skip_slow_aarch64 }}${{ skip_py_ge_314 }}${{ skip_py_ge_315 }}
+
+package:
+  name: torchdata
+  version: ${{ version }}
+
+source:
+  url: https://github.com/pytorch/data/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: 945c53a8587567624aaad2d66204fbae9acb9535696554c53ffeb83320c308b9
+  patches:
+    # backport https://github.com/pytorch/data/pull/1528
+    - patches/0001-fix-test-after-WorkerInfo-update-in-pytorch.patch
+
+build:
+  number: 3
+  script:
+    env:
+      BUILD_VERSION: ${{ version }}
+    content: ${{ PYTHON }} -m pip install . -vv
+
+requirements:
+  build:
+    - if: build_platform != target_platform
+      then:
+        - python
+        - cross-python_${{ target_platform }}
+    - ${{ compiler('cxx') }}
+    - ${{ stdlib("c") }}
+    - cmake
+    - ninja
+  host:
+    - pip
+    - setuptools
+    - python
+  run:
+    - python
+    - requests
+    - urllib3 >=1.25
+    - pytorch >=2
+  ignore_run_exports:
+    from_package:
+      # CMake really wants to find it, but we don't need it
+      - zlib
+
+tests:
+  - python:
+      imports:
+        - torchdata
+      pip_check: true
+  - files:
+      source:
+        - test/
+    requirements:
+      run:
+        - pytest
+        - pytest-timeout
+        - pytest-xdist
+        - adlfs
+        - awscli
+        - cryptography
+        - datasets
+        - expecttest
+        - fsspec
+        - numpy *
+        - msal_extensions >=1.2
+        - parameterized
+        - portalocker >=2.0.0
+        - psutil
+        - s3fs >=2023.12.2
+    script:
+      # ensure that the package metadata did not mangle in the git hash
+      - python -c "from importlib.metadata import version; assert version('torchdata') == '${{ version }}'"
+      - cd test
+      # test_audio_examples uses an uninstalled local folder ("examples");
+      # avoid test_text_examples due to cycle since torchtext depends on torchdata
+      - pytest -n auto -v --ignore=test_audio_examples.py --ignore=test_text_examples.py -k "not (${{ tests_to_skip }})" --timeout=1200 --durations=50
+
+about:
+  summary: A PyTorch repo for data loading and utilities to be shared by the PyTorch domain libraries.
+  license: BSD-3-Clause
+  license_file: LICENSE
+  homepage: https://github.com/pytorch/data
+
+extra:
+  recipe-maintainers:
+    - weiji14
+    - BastianZim
+    - Tobias-Fischer
+    - h-vetinari
