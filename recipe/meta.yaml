@@ -69,8 +69,7 @@ test:
     {% set tests_to_skip = tests_to_skip + " or test_large_sampler_indices" %}              # [osx or aarch64]
     {% set tests_to_skip = tests_to_skip + " or (TestDataLoader and test_segfault)" %}      # [osx or aarch64]
     {% set tests_to_skip = tests_to_skip + " or (TestDataLoader and test_no_segfault)" %}   # [osx or aarch64]
-    {% set tests_to_skip = tests_to_skip + " or test_get_worker_info" %}                    # [osx or aarch64]
-    {% set tests_to_skip = tests_to_skip + " or test_ind_worker_queue" %}                   # [osx or win or aarch64]
+    {% set tests_to_skip = tests_to_skip + " or test_ind_worker_queue" %}
     {% set tests_to_skip = tests_to_skip + " or test_batch_sampler" %}                      # [win and py==312]
     {% set tests_to_skip = tests_to_skip + " or test_bulk_loading_nobatch" %}               # [win and py==312]
     {% set tests_to_skip = tests_to_skip + " or test_chain_iterable_style_dataset" %}       # [win and py==312]
@@ -115,7 +114,12 @@ test:
     {% set tests_to_skip = tests_to_skip + " or test_iterable_style_dataset" %}                                 # [aarch64]
     {% set tests_to_skip = tests_to_skip + " or test_multiprocessing_contexts" %}                               # [aarch64]
     # Pickling has changed in Python 3.14, and the pickling only happens within the test itself
-    {% set tests_to_skip = tests_to_skip + " or test_set_affinity_in_worker_init" %}                            # [py==314]
+    {% set tests_to_skip = tests_to_skip + " or test_set_affinity_in_worker_init" %}                            # [py>=314]
+    # WorkerInfo is a frozen dataclass as of pytorch 2.15; assigning to it now raises
+    # FrozenInstanceError, but the test still expects a RuntimeError
+    {% set tests_to_skip = tests_to_skip + " or test_get_worker_info" %}
+    # dill (<=0.4.1) relies on code.co_lnotab, which was removed in Python 3.15
+    {% set tests_to_skip = tests_to_skip + " or test_multiprocessing_iterdatapipe_with_dill" %}                 # [py>=315]
     # test_audio_examples uses an uninstalled local folder ("examples");
     # avoid test_text_examples due to cycle since torchtext depends on torchdata
     - pytest -n auto -v --ignore=test_audio_examples.py --ignore=test_text_examples.py -k "not ({{ tests_to_skip }})" --timeout=1200 --durations=50
