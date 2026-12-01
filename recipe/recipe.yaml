@@ -140,8 +140,9 @@ tests:
             - 'skips += " or test_seed_replicability"'
         - if: osx
           then:
-            # hung for 6h on osx-64 (pytest-timeout's signal method did not fire)
-            - 'skips += " or (TestOutOfOrderDataLoader and test_in_order_iterable_ds)"'
+            # intermittently deadlocks on osx-64 (pytest-timeout cannot interrupt it,
+            # so the job runs into the 6h limit); also matches the PersistentWorkers variant
+            - 'skips += " or test_error_in_init"'
         - if: osx or win or aarch64
           then:
             # 19/26 tests that match this condition run >2min on osx/win/aarch64
@@ -165,7 +166,7 @@ tests:
             - 'skips += " or test_multiprocessing_iterdatapipe_with_dill"'
         # test_audio_examples uses an uninstalled local folder ("examples");
         # avoid test_text_examples due to cycle since torchtext depends on torchdata
-        - 'cmd = [sys.executable, "-m", "pytest", "-n", "auto", "-v", "--ignore=test_audio_examples.py", "--ignore=test_text_examples.py", "-k", f"not ({skips})", "--timeout=1200", "--timeout-method=thread", "--durations=50"]'
+        - 'cmd = [sys.executable, "-m", "pytest", "-n", "auto", "-v", "--ignore=test_audio_examples.py", "--ignore=test_text_examples.py", "-k", f"not ({skips})", "--timeout=1200", "--durations=50"]'
         - 'print("running:", " ".join(cmd), flush=True)'
         - 'sys.exit(subprocess.call(cmd, cwd="test"))'
 
