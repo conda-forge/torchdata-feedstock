@@ -74,6 +74,7 @@ tests:
       interpreter: python
       content:
         - import subprocess, sys
+        - import pytest
         - from importlib.metadata import version
         # ensure that the package metadata did not mangle in the git hash
         - 'assert version("torchdata") == "${{ version }}", version("torchdata")'
@@ -166,9 +167,9 @@ tests:
             - 'skips += " or test_multiprocessing_iterdatapipe_with_dill"'
         # test_audio_examples uses an uninstalled local folder ("examples");
         # avoid test_text_examples due to cycle since torchtext depends on torchdata
-        - 'cmd = [sys.executable, "-m", "pytest", "-n", "auto", "-v", "--ignore=test_audio_examples.py", "--ignore=test_text_examples.py", "-k", f"not ({skips})", "--timeout=1200", "--durations=50"]'
-        - 'print("running:", " ".join(cmd), flush=True)'
-        - 'sys.exit(subprocess.call(cmd, cwd="test"))'
+        - 'args = ["-n", "auto", "-v", "--ignore=test_audio_examples.py", "--ignore=test_text_examples.py", "-k", f"not ({skips})", "--timeout=1200", "--durations=50"]'
+        - 'print(f"running pytest with args: {args}")'
+        - 'pytest.main(args)'
 
 about:
   summary: A PyTorch repo for data loading and utilities to be shared by the PyTorch domain libraries.
